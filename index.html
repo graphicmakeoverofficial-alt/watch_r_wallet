@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2c1e16">
+<title>Watch R Wallet — Invoice & Sales Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--espresso:#2c1e16;--roast:#463024;--cognac:#8b5a2b;--cream:#faf6f0;--sand:#efe7db;--ink:#1e1612}
+body{background:var(--cream);color:var(--ink);font-family:Inter,'Hind Siliguri',sans-serif}
+.brand-mark{width:46px;height:46px;border-radius:50%;object-fit:contain;background:#fff;border:2px solid #c69a64;padding:2px;flex:none}
+.preset{background:#faf6f0;border:1px solid #e5d8c7;border-radius:10px;padding:6px 12px;font-size:12px;font-weight:600;color:#2c1e16}
+.preset:hover{background:#efe7db}
+input,textarea,select{min-width:0}button{cursor:pointer}
+
+/* ===== Invoice layout (same for screen, JPG, PDF & Print) ===== */
+.wr-fit{width:100%;min-width:0;contain:inline-size;overflow:hidden}
+.wr-fit .wr-invoice{margin:0 auto;box-shadow:0 10px 30px rgba(44,30,22,.14)}
+.wr-invoice{width:559px;min-height:794px;box-sizing:border-box;display:flex;flex-direction:column;background:#fff;color:#2c1e16;font-family:Inter,'Hind Siliguri',sans-serif;text-align:left;font-variant-numeric:tabular-nums}
+.wr-invoice *{box-sizing:border-box}
+.wr-head{display:flex;justify-content:space-between;align-items:center;background:#2c1e16;color:#faf6f0;padding:22px 26px}
+.wr-brand{display:flex;align-items:center;min-width:0}
+.wr-logo{width:70px;height:70px;border-radius:50%;background:#fff;border:2px solid #c9a36b;padding:3px;object-fit:contain;margin-right:14px;flex:none}
+.wr-name{font-size:20px;font-weight:800;line-height:1.35;color:#fff;margin:0}
+.wr-sub{font-size:10.5px;line-height:1.6;color:#e6d5bd;max-width:270px;overflow-wrap:anywhere}
+.wr-title{font-size:25px;font-weight:800;letter-spacing:3px;line-height:1.3;color:#d9b47c;text-align:right}
+.wr-no{font-size:12px;font-weight:700;line-height:1.7;text-align:right;color:#fff}
+.wr-gold{height:5px;background:#c9a36b}
+.wr-body{flex:1;display:flex;flex-direction:column;padding:18px 26px 16px}
+.wr-meta{display:flex;justify-content:space-between;align-items:center;font-size:11px;line-height:24px;color:#6d6258;padding-bottom:12px;border-bottom:1px solid #eadfce}
+.wr-meta b{color:#2c1e16}
+.wr-badge{display:inline-block;height:24px;line-height:23px;padding:0 14px;border-radius:12px;font-size:10px;font-weight:800;background:#fff1d4;color:#8b5a2b}
+.wr-badge.paid{background:#e2f1e6;color:#24643a}
+.wr-cards{display:flex;justify-content:space-between;gap:14px;padding:14px 0}
+.wr-card{flex:1;border-left:3px solid #c9a36b;background:#fbf7f0;padding:9px 12px;font-size:11.5px;line-height:1.65;overflow-wrap:anywhere}
+.wr-label{font-size:9px;font-weight:800;letter-spacing:1px;color:#987044}
+.wr-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px}
+.wr-table th{background:#463024;color:#faf6f0;font-size:10.5px;font-weight:700;padding:8px 10px;vertical-align:middle;white-space:nowrap}
+.wr-table td{padding:9px 10px;border-bottom:1px solid #eee5d9;line-height:1.5;overflow-wrap:anywhere;vertical-align:middle}
+.wr-table tbody tr:nth-child(even) td{background:#fcf9f4}
+.wr-table th:nth-child(1),.wr-table td:nth-child(1){text-align:left;width:44%}
+.wr-table th:nth-child(2),.wr-table td:nth-child(2){text-align:center;width:19%;white-space:nowrap}
+.wr-table th:nth-child(3),.wr-table td:nth-child(3){text-align:center;width:12%;white-space:nowrap}
+.wr-table th:nth-child(4),.wr-table td:nth-child(4){text-align:right;width:25%;white-space:nowrap}
+.wr-totals{width:272px;margin:12px 0 0 auto;font-size:11.5px}
+.wr-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;line-height:1.6;padding:4px 10px;color:#6d6258}
+.wr-row span{text-align:left;white-space:nowrap}
+.wr-row b{color:#2c1e16;white-space:nowrap;text-align:right}
+.wr-row.total{border-top:1.5px solid #cdb99e;font-size:13px;font-weight:700;margin-top:4px;padding-top:7px}
+.wr-grand{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;background:#2c1e16;color:#fff;border-radius:6px;padding:9px 12px;margin-top:6px;font-size:15px;font-weight:800;line-height:1.4}
+.wr-grand span{text-align:left;white-space:nowrap}
+.wr-grand b{color:#f0cf98;text-align:right;white-space:nowrap}
+.wr-bottom{margin-top:auto;padding-top:14px}
+.wr-terms{border:1px solid #e8d9c3;border-radius:8px;background:#fbf7f0;padding:10px 14px;font-size:9.2px;color:#55483d}
+.wr-terms-title{font-size:9.5px;font-weight:800;letter-spacing:.6px;color:#2c1e16;margin-bottom:5px}
+.wr-terms-list{display:flex;flex-direction:column;gap:3px}
+.wr-terms-item{display:grid;grid-template-columns:16px minmax(0,1fr);column-gap:4px;align-items:start;line-height:1.5}
+.wr-terms-num{font-weight:700;color:#463024;text-align:left}
+.wr-terms-text{overflow-wrap:anywhere}
+.wr-foot{text-align:center;font-size:10px;line-height:1.7;color:#82776d;padding-top:10px}
+.wr-foot b{color:#2c1e16}
+
+#wr-print{display:none}
+@media print{
+ @page{size:A5 portrait;margin:0}
+ html,body{width:148mm!important;height:210mm!important;margin:0!important;padding:0!important;background:#fff!important}
+ body.wr-printing>*:not(#wr-print){display:none!important}
+ body.wr-printing #wr-print{display:block!important;width:148mm!important;margin:0!important;padding:0!important}
+ .wr-page{width:148mm!important;height:210mm!important;margin:0!important;padding:0!important;overflow:hidden!important;break-after:page;page-break-after:always}
+ .wr-page:last-child{break-after:auto;page-break-after:auto}
+ .wr-page img{display:block!important;width:148mm!important;height:210mm!important;object-fit:contain!important}
+}
+</style>
+</head>
+<body class="min-h-screen">
+<header class="sticky top-0 z-30 bg-[#2c1e16] text-[#faf6f0] border-b border-[#463024] shadow-md">
+ <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+  <div class="flex items-center gap-3">
+   <img id="header-logo" class="brand-mark" alt="Watch R Wallet logo">
+   <div>
+    <h1 class="font-bold">Watch R Wallet</h1>
+    <p class="text-[11px] text-amber-200/80">Automatic Invoice & Sales Tracker • BDT (৳)</p>
+   </div>
+  </div>
+  <nav class="flex flex-wrap gap-1 bg-[#463024] p-1 rounded-xl">
+   <button data-tab="today" class="tab px-3 py-2 rounded-lg text-sm bg-[#faf6f0] text-[#2c1e16]">Today</button>
+   <button data-tab="invoice" class="tab px-3 py-2 rounded-lg text-sm text-white">Invoice</button>
+   <button data-tab="products" class="tab px-3 py-2 rounded-lg text-sm text-white">Products</button>
+   <button data-tab="sales" class="tab px-3 py-2 rounded-lg text-sm text-white">Sales <span id="sales-badge" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-[#2c1e16] text-amber-200">0</span></button>
+   <button data-tab="settings" class="tab px-3 py-2 rounded-lg text-sm text-white">Brand</button>
+  </nav>
+ </div>
+</header>
+
+<div id="toast" class="fixed bottom-4 right-4 z-50 hidden rounded-xl bg-[#2c1e16] text-white px-4 py-3 text-sm shadow-xl"></div>
+
+<main class="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
+<!-- TODAY -->
+<section id="tab-today" class="space-y-4">
+ <div class="flex items-center justify-between">
+  <div>
+   <h2 class="text-xl font-bold text-[#2c1e16]">আজকের বিক্রির আপডেট</h2>
+   <p id="today-date-label" class="text-sm text-stone-500"></p>
+  </div>
+  <button onclick="switchTab('invoice')" class="bg-[#2c1e16] text-white rounded-xl px-4 py-2 text-sm">+ New Invoice</button>
+ </div>
+ <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+  <div class="bg-white rounded-2xl p-5 border border-[#efe7db]"><p class="text-xs text-stone-500">আজকের মোট বিক্রি</p><b id="today-revenue" class="text-2xl text-[#2c1e16]">৳0</b></div>
+  <div class="bg-white rounded-2xl p-5 border border-[#efe7db]"><p class="text-xs text-stone-500">আজকের অর্ডার</p><b id="today-orders" class="text-2xl">0</b></div>
+  <div class="bg-white rounded-2xl p-5 border border-[#efe7db]"><p class="text-xs text-stone-500">আজকের ডেলিভারি চার্জ</p><b id="today-delivery" class="text-2xl text-[#8b5a2b]">৳0</b></div>
+ </div>
+ <div class="bg-white rounded-2xl p-5 border border-[#efe7db]">
+  <h3 class="font-bold mb-3">আজকের অর্ডারসমূহ</h3>
+  <div id="today-orders-list" class="text-sm text-stone-500">আজ এখনো কোনো সেল রেকর্ড হয়নি।</div>
+ </div>
+ <div class="bg-white rounded-2xl p-5 border border-[#efe7db]">
+  <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+   <div>
+    <h3 class="font-bold">Previous Sales</h3>
+    <p class="text-xs text-stone-500">আগের তারিখের মোট বিক্রি ও বিক্রি হওয়া পণ্যের সংখ্যা</p>
+   </div>
+   <div class="flex flex-wrap gap-2 items-center">
+    <div class="flex items-center gap-1.5 border border-[#e5d8c7] rounded-lg px-2 py-1.5 bg-white">
+     <span id="bulk-date-dmy" class="text-xs font-semibold text-[#2c1e16]"></span>
+     <input id="bulk-date" type="date" onchange="syncDateLabels()" class="text-xs text-stone-500">
+    </div>
+    <button onclick="downloadInvoicesPDFForDate()" class="bg-[#2c1e16] text-white rounded-lg px-3 py-2 text-xs">Bulk Download PDF</button>
+   </div>
+  </div>
+  <div class="grid grid-cols-3 text-xs font-bold text-stone-500 border-b pb-2"><span>তারিখ</span><span class="text-right">মোট বিক্রি</span><span class="text-right">পণ্য</span></div>
+  <div id="previous-sales-list" class="text-sm divide-y"></div>
+  <p class="text-[11px] text-stone-400 mt-3">নির্দিষ্ট তারিখ বেছে Bulk Download PDF চাপলে ওই দিনের সব ইনভয়েস একসাথে PDF হিসেবে ডাউনলোড হবে।</p>
+ </div>
+</section>
+
+<!-- INVOICE -->
+<section id="tab-invoice" class="hidden space-y-5">
+ <div class="bg-white rounded-2xl p-4 border border-[#efe7db] flex flex-wrap items-center justify-between gap-3">
+  <div class="flex items-center gap-2 text-sm">
+   <b>Status:</b>
+   <button id="cod" class="px-3 py-2 rounded-lg bg-[#2c1e16] text-white" onclick="payment='COD';renderInvoice()">COD</button>
+   <button id="paid" class="px-3 py-2 rounded-lg bg-[#efe7db]" onclick="payment='PAID';renderInvoice()">PAID</button>
+   <span class="ml-2">Invoice #<b id="invoice-number">WR-1024</b></span>
+  </div>
+  <div class="flex flex-wrap gap-2">
+   <button onclick="saveSale()" class="px-4 py-2 rounded-xl bg-[#8b5a2b] text-white text-sm">Save to Sales</button>
+   <button onclick="openPreview()" class="px-4 py-2 rounded-xl bg-[#2c1e16] text-white text-sm">Preview & Share</button>
+   <button onclick="newInvoice()" class="px-4 py-2 rounded-xl bg-[#efe7db] text-sm">New Invoice</button>
+  </div>
+ </div>
+ <div class="grid lg:grid-cols-2 gap-5 items-start">
+  <div class="space-y-5">
+   <div class="bg-white rounded-2xl p-5 border border-[#efe7db] space-y-3">
+    <div>
+     <h2 class="font-bold">Smart Customer Auto-Fill</h2>
+     <p class="text-xs text-stone-500">Messenger/WhatsApp থেকে কাস্টমারের তথ্য পেস্ট করুন।</p>
+    </div>
+    <textarea id="paste" rows="3" class="w-full rounded-xl border p-3 text-sm"></textarea>
+    <button onclick="autoFill()" class="px-4 py-2 rounded-xl bg-[#2c1e16] text-white text-sm">Auto-Fill</button>
+    <div class="grid sm:grid-cols-3 gap-2">
+     <input id="customer" oninput="renderInvoice()" class="border rounded-lg p-2 text-sm" placeholder="কাস্টমারের নাম">
+     <input id="phone" oninput="renderInvoice()" class="border rounded-lg p-2 text-sm" placeholder="ফোন নম্বর">
+     <input id="address" oninput="renderInvoice()" class="border rounded-lg p-2 text-sm" placeholder="ডেলিভারি ঠিকানা">
+    </div>
+   </div>
+   <div class="bg-white rounded-2xl p-5 border border-[#efe7db] space-y-3">
+    <div class="flex justify-between items-center">
+     <div>
+      <h2 class="font-bold">Products / Items</h2>
+      <p class="text-xs text-stone-500">প্রোডাক্ট নির্বাচন করলে দাম ও ডিসকাউন্ট চলে আসবে।</p>
+     </div>
+     <button onclick="addRow()" class="bg-[#efe7db] px-3 py-2 rounded-lg text-sm">+ Add Item</button>
+    </div>
+    <div id="rows" class="space-y-2"></div>
+   </div>
+   <div class="bg-white rounded-2xl p-5 border border-[#efe7db] space-y-3">
+    <h2 class="font-bold">Delivery Charge & Discount</h2>
+    <div class="flex flex-wrap gap-2">
+     <button class="preset" onclick="setDelivery(60)">ঢাকার ভেতরে ৳60</button>
+     <button class="preset" onclick="setDelivery(120)">ঢাকার বাইরে ৳120</button>
+     <button class="preset" onclick="setDelivery(0)">Free ৳0</button>
+    </div>
+    <div class="grid sm:grid-cols-2 gap-3">
+     <label class="text-xs">Delivery (৳)<input id="delivery" type="number" min="0" value="60" oninput="renderInvoice()" class="block w-full border rounded-lg p-2 mt-1"></label>
+     <label class="text-xs">Discount (৳)<input id="discount" type="number" min="0" value="0" oninput="manualDiscount=true;renderInvoice()" class="block w-full border rounded-lg p-2 mt-1"></label>
+     <label class="text-xs">Advance (৳)<input id="advance" type="number" min="0" value="0" oninput="renderInvoice()" class="block w-full border rounded-lg p-2 mt-1"></label>
+     <label class="text-xs">Invoice Date (<span id="inv-date-dmy" class="font-semibold text-[#2c1e16]"></span>)<input id="date" type="date" onchange="syncDateLabels();renderInvoice()" class="block w-full border rounded-lg p-2 mt-1"></label>
+    </div>
+   </div>
+  </div>
+  <div>
+   <div class="flex justify-between text-xs font-bold text-stone-600 mb-2">
+    <span>LIVE INVOICE PREVIEW</span>
+    <span class="flex gap-3">
+     <button onclick="shareOrDownloadJPG()" class="underline text-[#8b5a2b]">Share JPG</button>
+     <button onclick="downloadPDF()" class="underline text-[#2c1e16]">PDF</button>
+     <button onclick="printInvoice()" class="underline text-[#463024]">Print</button>
+    </span>
+   </div>
+   <div id="invoice-sheet" class="wr-fit"></div>
+  </div>
+ </div>
+</section>
+
+<!-- PRODUCTS -->
+<section id="tab-products" class="hidden space-y-4">
+ <div class="bg-white rounded-2xl p-5 border border-[#efe7db] space-y-4">
+  <div class="flex flex-wrap justify-between items-center gap-2">
+   <div>
+    <h2 class="text-lg font-bold">Products Catalog</h2>
+    <p class="text-xs text-stone-500">ইনভয়েসে দ্রুত ব্যবহারের জন্য ওয়াচ, ওয়ালেট ও ডিফল্ট ডিসকাউন্ট।</p>
+   </div>
+  </div>
+  <div class="grid sm:grid-cols-4 gap-2">
+   <input id="prod-name" class="sm:col-span-2 border rounded-lg p-2 text-sm" placeholder="পণ্যের নাম (যেমন: Leather Bi-fold Wallet)">
+   <input id="prod-price" type="number" min="0" class="border rounded-lg p-2 text-sm" placeholder="দাম (৳)">
+   <input id="prod-discount" type="number" min="0" class="border rounded-lg p-2 text-sm" placeholder="ডিসকাউন্ট (৳)">
+  </div>
+  <button onclick="addProduct()" class="w-full sm:w-auto bg-[#2c1e16] text-white rounded-lg px-5 py-2.5 text-sm">+ Add Product</button>
+  <div id="products-list" class="divide-y text-sm"></div>
+ </div>
+</section>
+
+<!-- SALES -->
+<section id="tab-sales" class="hidden space-y-4">
+ <div class="bg-white rounded-2xl p-5 border border-[#efe7db] space-y-4">
+  <div class="flex flex-wrap justify-between items-center gap-2">
+   <div>
+    <h2 class="text-lg font-bold">Sales History</h2>
+    <p class="text-xs text-stone-500">কাস্টমারের নাম, পণ্যের বিবরণ ও পরিমাণ, তারিখ ও ইনভয়েস ডাউনলোড/প্রিন্ট।</p>
+   </div>
+   <input id="sales-search" oninput="renderSales()" class="border rounded-lg px-3 py-2 text-xs w-full sm:w-64" placeholder="কাস্টমারের নাম বা তারিখ খুঁজুন">
+  </div>
+  <div id="sales-list" class="divide-y text-sm"></div>
+ </div>
+</section>
+
+<!-- BRAND SETTINGS -->
+<section id="tab-settings" class="hidden space-y-4">
+ <div class="bg-white rounded-2xl p-5 border border-[#efe7db] space-y-4 max-w-2xl">
+  <h2 class="text-lg font-bold">Brand & Invoice Settings</h2>
+  <div class="grid sm:grid-cols-2 gap-3">
+   <label class="text-xs">Brand Name<input id="brand-name" class="block w-full border rounded-lg p-2 mt-1 text-sm"></label>
+   <label class="text-xs">Phone / Hotline<input id="brand-phone" class="block w-full border rounded-lg p-2 mt-1 text-sm"></label>
+   <label class="text-xs sm:col-span-2">Address / Page Info<input id="brand-addr" class="block w-full border rounded-lg p-2 mt-1 text-sm"></label>
+   <label class="text-xs sm:col-span-2">Logo URL or Upload<input id="brand-logo" class="block w-full border rounded-lg p-2 mt-1 text-sm" placeholder="https://... বা নিচে ফাইল নির্বাচন করুন"><input type="file" accept="image/*" onchange="uploadLogo(event)" class="block mt-2 text-xs"></label>
+   <label class="text-xs sm:col-span-2">Terms & Conditions (প্রতি লাইনে একটি)<textarea id="brand-terms" rows="3" class="block w-full border rounded-lg p-2 mt-1 text-sm"></textarea></label>
+  </div>
+  <button onclick="saveBrand()" class="bg-[#2c1e16] text-white rounded-xl px-5 py-2.5 text-sm">Save Brand Settings</button>
+ </div>
+</section>
+</main>
+
+<!-- PREVIEW MODAL -->
+<div id="preview-modal" class="fixed inset-0 z-50 hidden bg-black/70 p-4 overflow-auto">
+ <div class="max-w-2xl mx-auto bg-[#faf6f0] rounded-2xl p-4 space-y-3">
+  <div class="flex flex-wrap justify-between items-center gap-2">
+   <h3 class="font-bold">Invoice Preview</h3>
+   <div class="flex flex-wrap gap-2">
+    <button onclick="shareOrDownloadJPG()" class="px-3 py-1.5 rounded-lg bg-[#8b5a2b] text-white text-xs">Share JPG</button>
+    <button onclick="downloadPDF()" class="px-3 py-1.5 rounded-lg bg-[#2c1e16] text-white text-xs">PDF</button>
+    <button onclick="printInvoice()" class="px-3 py-1.5 rounded-lg bg-[#463024] text-white text-xs">Print</button>
+    <button onclick="closePreview()" class="px-3 py-1.5 rounded-lg bg-stone-200 text-xs">Close</button>
+   </div>
+  </div>
+  <div id="modal-sheet" class="wr-fit"></div>
+ </div>
+</div>
+
+<div id="wr-print"></div>
+
+<script>
+const DEFAULT_LOGO = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#2c1e16" stroke="#c9a36b" stroke-width="5"/><text x="50" y="62" text-anchor="middle" fill="#f0cf98" font-family="Inter,sans-serif" font-size="34" font-weight="800">WR</text></svg>');
+const STORE_KEY = 'wr_wallet_v1';
+
+const defaultState = () => ({
+ seq: 1024,
+ brand: {
+  name: 'Watch R Wallet',
+  phone: '01700-000000',
+  addr: 'Dhaka, Bangladesh • fb.com/watchrwallet',
+  logo: DEFAULT_LOGO,
+  terms: 'পণ্য রিসিভ করার সময় ডেলিভারিম্যানের সামনে চেক করে নিন।\nসিল বা ট্যাগ intact থাকলে ৩ দিনের মধ্যে এক্সচেঞ্জযোগ্য।\nডেলিভারি চার্জ অফেরতযোগ্য।'
+ },
+ products: [
+  { id: 1, name: 'Classic Quartz Watch', price: 1450, discount: 0 },
+  { id: 2, name: 'Genuine Leather Wallet', price: 850, discount: 0 },
+  { id: 3, name: 'Gift Combo (Watch + Wallet)', price: 2100, discount: 0 }
+ ],
+ sales: []
+});
+
+let state = loadState();
+let payment = 'COD';
+let items = [{ name: 'Classic Quartz Watch', price: 1450, discount: 0, qty: 1 }];
+let editingInvoiceNo = null;
+let manualDiscount = false;
+
+function loadState(){
+ try{
+  const raw = JSON.parse(localStorage.getItem(STORE_KEY));
+  if(!raw) return defaultState();
+  const base = defaultState();
+  return {
+   ...base,
+   ...raw,
+   brand: { ...base.brand, ...(raw.brand||{}) },
+   products: (raw.products || base.products).map(p => ({ ...p, discount: Number(p.discount) || 0 }))
+  };
+ }catch{ return defaultState(); }
+}
+function saveState(){ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+function bdt(n){ return '৳' + Number(n || 0).toLocaleString('en-BD'); }
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function formatDMY(iso){
+ if(!iso) return '';
+ const parts = String(iso).split('-');
+ if(parts.length !== 3) return iso;
+ return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+function syncDateLabels(){
+ const invIso = document.getElementById('date').value;
+ const bulkIso = document.getElementById('bulk-date').value;
+ document.getElementById('inv-date-dmy').textContent = formatDMY(invIso);
+ document.getElementById('bulk-date-dmy').textContent = formatDMY(bulkIso);
+}
+
+function toast(msg){
+ const el = document.getElementById('toast');
+ el.textContent = msg; el.classList.remove('hidden');
+ clearTimeout(toast._t); toast._t = setTimeout(()=>el.classList.add('hidden'), 2400);
+}
+
+function switchTab(tab){
+ document.querySelectorAll('main > section').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + tab));
+ document.querySelectorAll('header .tab').forEach(b => {
+  const active = b.dataset.tab === tab;
+  b.className = 'tab px-3 py-2 rounded-lg text-sm ' + (active ? 'bg-[#faf6f0] text-[#2c1e16] font-semibold' : 'text-white');
+ });
+ if(tab === 'today') renderToday();
+ if(tab === 'invoice') renderInvoice();
+ if(tab === 'products') renderProducts();
+ if(tab === 'sales') renderSales();
+ if(tab === 'settings') fillBrandForm();
+}
+
+function init(){
+ document.querySelectorAll('header .tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+ document.getElementById('date').value = todayISO();
+ document.getElementById('bulk-date').value = todayISO();
+ syncDateLabels();
+ applyBrandHeader();
+ renderRows();
+ renderInvoice();
+ renderToday();
+ updateBadge();
+}
+
+function applyBrandHeader(){
+ document.getElementById('header-logo').src = state.brand.logo || DEFAULT_LOGO;
+}
+function updateBadge(){
+ document.getElementById('sales-badge').textContent = state.sales.length;
+}
+
+function autoFill(){
+ const txt = document.getElementById('paste').value.trim();
+ if(!txt) return toast('আগে তথ্য পেস্ট করুন।');
+ const phoneMatch = txt.match(/(?:\+?88)?01[3-9]\d{8}|01[3-9]\d[\d\s-]{6,10}/);
+ if(phoneMatch) document.getElementById('phone').value = phoneMatch[0].replace(/[^\d]/g,'');
+ const lines = txt.split(/\n+/).map(l => l.trim()).filter(Boolean);
+ for(const l of lines){
+  if(/নাম|name/i.test(l)) document.getElementById('customer').value = l.replace(/^[^:]+:\s*/,'');
+  else if(/ঠিকানা|address|addr|location/i.test(l)) document.getElementById('address').value = l.replace(/^[^:]+:\s*/,'');
+ }
+ if(!document.getElementById('customer').value && lines[0] && !phoneMatch?.[0]?.includes(lines[0])) document.getElementById('customer').value = lines[0];
+ if(!document.getElementById('address').value && lines.length > 1) document.getElementById('address').value = lines[lines.length-1];
+ renderInvoice();
+ toast('Auto-Fill সম্পন্ন হয়েছে।');
+}
+
+function addRow(name='', price=0, discount=0, qty=1){
+ items.push({ name, price: Number(price)||0, discount: Number(discount)||0, qty: Number(qty)||1 });
+ renderRows(); renderInvoice();
+}
+function removeRow(i){
+ if(items.length === 1) return toast('অন্তত ১টি আইটেম থাকতে হবে।');
+ items.splice(i,1);
+ manualDiscount = false;
+ applyCatalogDiscountToInput();
+ renderRows(); renderInvoice();
+}
+function renderRows(){
+ const box = document.getElementById('rows');
+ const opts = state.products.map(p => `<option value="${escapeAttr(p.name)}" data-price="${p.price}" data-discount="${p.discount||0}">${escapeHtml(p.name)} (${bdt(p.price)}${p.discount ? ' • -'+bdt(p.discount) : ''})</option>`).join('');
+ box.innerHTML = items.map((it, i) => `
+  <div class="grid grid-cols-12 gap-2 items-center bg-[#faf6f0] p-2 rounded-xl border border-[#efe7db]">
+   <select onchange="pickProduct(${i}, this)" class="col-span-5 border rounded-lg p-1.5 text-xs bg-white">
+    <option value="">-- Catalog --</option>${opts}
+   </select>
+   <input value="${escapeAttr(it.name)}" oninput="items[${i}].name=this.value;renderInvoice()" class="col-span-3 border rounded-lg p-1.5 text-xs bg-white" placeholder="নাম">
+   <input type="number" min="0" value="${it.price}" oninput="items[${i}].price=+this.value||0;renderInvoice()" class="col-span-2 border rounded-lg p-1.5 text-xs bg-white" placeholder="দাম">
+   <input type="number" min="1" value="${it.qty}" oninput="items[${i}].qty=Math.max(1,+this.value||1);applyCatalogDiscountToInput();renderInvoice()" class="col-span-1 border rounded-lg p-1.5 text-xs bg-white" placeholder="Qty">
+   <button onclick="removeRow(${i})" class="col-span-1 text-red-600 font-bold text-sm">×</button>
+  </div>
+ `).join('');
+}
+function applyCatalogDiscountToInput(){
+ if(manualDiscount) return;
+ const totalDisc = items.reduce((sum, it) => sum + (Number(it.discount) || 0) * (Number(it.qty) || 1), 0);
+ document.getElementById('discount').value = totalDisc;
+}
+function pickProduct(i, sel){
+ const opt = sel.selectedOptions[0];
+ const price = Number(opt?.dataset.price || 0);
+ const discount = Number(opt?.dataset.discount || 0);
+ if(sel.value){
+  items[i].name = sel.value;
+  items[i].price = price;
+  items[i].discount = discount;
+  manualDiscount = false;
+  applyCatalogDiscountToInput();
+  renderRows();
+  renderInvoice();
+ }
+}
+function setDelivery(val){ document.getElementById('delivery').value = val; renderInvoice(); }
+
+function getInvoiceData(){
+ const invNo = editingInvoiceNo || ('WR-' + state.seq);
+ const customer = document.getElementById('customer').value.trim() || 'Walk-in Customer';
+ const phone = document.getElementById('phone').value.trim() || 'N/A';
+ const address = document.getElementById('address').value.trim() || 'N/A';
+ const delivery = Math.max(0, Number(document.getElementById('delivery').value) || 0);
+ const discount = Math.max(0, Number(document.getElementById('discount').value) || 0);
+ const advance = Math.max(0, Number(document.getElementById('advance').value) || 0);
+ const date = document.getElementById('date').value || todayISO();
+ const cleanItems = items.filter(x => x.name || x.price > 0).map(x => ({ name: x.name || 'Item', price: Number(x.price)||0, discount: Number(x.discount)||0, qty: Number(x.qty)||1 }));
+ const subtotal = cleanItems.reduce((s, x) => s + x.price * x.qty, 0);
+ const grandTotal = Math.max(0, subtotal + delivery - discount);
+ const due = Math.max(0, grandTotal - advance);
+ return { invNo, status: payment, customer, phone, address, delivery, discount, advance, date, items: cleanItems, subtotal, grandTotal, due };
+}
+
+function buildInvoiceHTML(d){
+ const terms = (state.brand.terms || '').split(/\n+/).map(t=>t.trim()).filter(Boolean);
+ const rowsHtml = d.items.map(it => `
+  <tr>
+   <td>${escapeHtml(it.name)}</td>
+   <td>${bdt(it.price)}</td>
+   <td>${it.qty}</td>
+   <td>${bdt(it.price * it.qty)}</td>
+  </tr>
+ `).join('');
+ const termsHtml = terms.map((t, idx) => `
+  <div class="wr-terms-item">
+   <span class="wr-terms-num">${idx + 1}.</span>
+   <span class="wr-terms-text">${escapeHtml(t)}</span>
+  </div>
+ `).join('');
+ return `
+ <div class="wr-invoice">
+  <div class="wr-head">
+   <div class="wr-brand">
+    <img class="wr-logo" src="${escapeAttr(state.brand.logo || DEFAULT_LOGO)}" alt="Logo">
+    <div><h2 class="wr-name">${escapeHtml(state.brand.name)}</h2><div class="wr-sub">${escapeHtml(state.brand.addr)}<br>Hotline: ${escapeHtml(state.brand.phone)}</div></div>
+   </div>
+   <div><div class="wr-title">INVOICE</div><div class="wr-no">#${escapeHtml(d.invNo)}</div></div>
+  </div>
+  <div class="wr-gold"></div>
+  <div class="wr-body">
+   <div class="wr-meta">
+    <div>Date: <b>${escapeHtml(formatDMY(d.date))}</b></div>
+    <span class="wr-badge ${d.status === 'PAID' ? 'paid' : ''}">${d.status}</span>
+   </div>
+   <div class="wr-cards">
+    <div class="wr-card"><div class="wr-label">BILL TO</div><b>${escapeHtml(d.customer)}</b><br>${escapeHtml(d.phone)}</div>
+    <div class="wr-card"><div class="wr-label">DELIVERY ADDRESS</div>${escapeHtml(d.address)}</div>
+   </div>
+   <table class="wr-table">
+    <thead><tr><th>Item</th><th>Price</th><th>Qty</th><th>Total</th></tr></thead>
+    <tbody>${rowsHtml}</tbody>
+   </table>
+   <div class="wr-totals">
+    <div class="wr-row"><span>Subtotal</span><b>${bdt(d.subtotal)}</b></div>
+    <div class="wr-row"><span>Delivery</span><b>${bdt(d.delivery)}</b></div>
+    <div class="wr-row"><span>Discount</span><b>-${bdt(d.discount)}</b></div>
+    <div class="wr-row total"><span>Advance Paid</span><b>${bdt(d.advance)}</b></div>
+    <div class="wr-grand"><span>${d.due > 0 ? 'Due Amount' : 'Total'}</span><b>${bdt(d.due > 0 ? d.due : d.grandTotal)}</b></div>
+   </div>
+   <div class="wr-bottom">
+    <div class="wr-terms"><div class="wr-terms-title">TERMS & CONDITIONS</div><div class="wr-terms-list">${termsHtml}</div></div>
+    <div class="wr-foot">Thank you for shopping with <b>${escapeHtml(state.brand.name)}</b>!</div>
+   </div>
+  </div>
+ </div>`;
+}
+
+function fitInvoices(){
+ document.querySelectorAll('.wr-fit').forEach(wrap => {
+  const inv = wrap.querySelector('.wr-invoice');
+  if(!inv) return;
+  const scale = Math.min(1, (wrap.clientWidth || 559) / 559);
+  inv.style.transformOrigin = 'top left';
+  inv.style.transform = `scale(${scale})`;
+  wrap.style.height = (794 * scale) + 'px';
+ });
+}
+
+function renderInvoice(){
+ const d = getInvoiceData();
+ document.getElementById('invoice-number').textContent = d.invNo;
+ document.getElementById('cod').className = 'px-3 py-2 rounded-lg ' + (payment==='COD' ? 'bg-[#2c1e16] text-white' : 'bg-[#efe7db]');
+ document.getElementById('paid').className = 'px-3 py-2 rounded-lg ' + (payment==='PAID' ? 'bg-[#24643a] text-white' : 'bg-[#efe7db]');
+ document.getElementById('invoice-sheet').innerHTML = buildInvoiceHTML(d);
+ if(!document.getElementById('preview-modal').classList.contains('hidden')){
+  document.getElementById('modal-sheet').innerHTML = buildInvoiceHTML(d);
+ }
+ fitInvoices();
+}
+
+function resetInvoiceFormSilent(){
+ editingInvoiceNo = null;
+ manualDiscount = false;
+ payment = 'COD';
+ const first = state.products[0];
+ items = [{ name: first?.name || 'Item', price: first?.price || 0, discount: first?.discount || 0, qty: 1 }];
+ ['paste','customer','phone','address'].forEach(id => document.getElementById(id).value = '');
+ document.getElementById('delivery').value = 60;
+ document.getElementById('discount').value = first?.discount || 0;
+ document.getElementById('advance').value = 0;
+ document.getElementById('date').value = todayISO();
+ syncDateLabels();
+ renderRows();
+ renderInvoice();
+}
+
+function saveSale(){
+ const d = getInvoiceData();
+ const idx = state.sales.findIndex(s => s.invNo === d.invNo);
+ if(idx >= 0) state.sales[idx] = d;
+ else { state.sales.unshift(d); if(!editingInvoiceNo) state.seq++; }
+ saveState(); updateBadge(); renderToday(); renderSales();
+ resetInvoiceFormSilent();
+ toast(`Invoice #${d.invNo} সেভ হয়েছে ও ফর্ম রিসেট হয়েছে।`);
+}
+
+function newInvoice(){
+ resetInvoiceFormSilent();
+ toast('নতুন ইনভয়েস প্রস্তুত।');
+}
+
+function openPreview(){
+ document.getElementById('modal-sheet').innerHTML = buildInvoiceHTML(getInvoiceData());
+ document.getElementById('preview-modal').classList.remove('hidden');
+ fitInvoices();
+}
+function closePreview(){ document.getElementById('preview-modal').classList.add('hidden'); }
+
+async function renderInvoiceCanvas(d){
+ const host = document.createElement('div');
+ host.style.cssText = 'position:fixed;left:-9999px;top:0;width:559px';
+ host.innerHTML = buildInvoiceHTML(d);
+ document.body.appendChild(host);
+ if(document.fonts && document.fonts.ready) await document.fonts.ready;
+ const canvas = await html2canvas(host.firstElementChild, { scale: 4, useCORS: true, backgroundColor: '#ffffff' });
+ document.body.removeChild(host);
+ return canvas;
+}
+
+async function shareOrDownloadJPGForSale(d){
+ toast('হাই-রেজুলেশন JPG তৈরি হচ্ছে...');
+ const canvas = await renderInvoiceCanvas(d);
+ const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.96));
+ const file = new File([blob], `${d.invNo}.jpg`, { type: 'image/jpeg' });
+ if(navigator.canShare && navigator.canShare({ files: [file] })){
+  try{
+   await navigator.share({ files: [file], title: `Invoice ${d.invNo}` });
+   return;
+  }catch(err){
+   if(err && err.name === 'AbortError') return;
+  }
+ }
+ const a = document.createElement('a');
+ a.download = `${d.invNo}.jpg`;
+ a.href = URL.createObjectURL(blob);
+ a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href), 1500);
+ toast(`${d.invNo}.jpg ডাউনলোড হয়েছে।`);
+}
+
+async function downloadPDFForList(list, fileName){
+ if(!list.length) return toast('PDF করার মতো কোনো ইনভয়েস নেই।');
+ const jsPDFCtor = window.jspdf?.jsPDF;
+ if(!jsPDFCtor) return toast('PDF লাইব্রেরি লোড হয়নি।');
+ toast('হাই-রেজুলেশন PDF তৈরি হচ্ছে...');
+ const doc = new jsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a5', compress: true });
+ for(let i = 0; i < list.length; i++){
+  const canvas = await renderInvoiceCanvas(list[i]);
+  const imgData = canvas.toDataURL('image/jpeg', 0.98);
+  if(i > 0) doc.addPage('a5', 'portrait');
+  doc.addImage(imgData, 'JPEG', 0, 0, 148, 210, undefined, 'SLOW');
+ }
+ doc.save(fileName);
+ toast(`${fileName} ডাউনলোড হয়েছে।`);
+}
+
+async function waitImageReady(img){
+ if(img.decode){
+  try{ await img.decode(); return; }catch{}
+ }
+ if(img.complete && img.naturalWidth > 0) return;
+ await new Promise(res => { img.onload = img.onerror = res; });
+}
+
+async function printInvoiceList(list){
+ if(!list.length) return toast('প্রিন্ট করার মতো কোনো ইনভয়েস নেই।');
+ toast('প্রিন্টের জন্য প্রস্তুত হচ্ছে...');
+ const printRoot = document.getElementById('wr-print');
+ printRoot.innerHTML = '';
+ const imgs = [];
+ for(const d of list){
+  const canvas = await renderInvoiceCanvas(d);
+  const page = document.createElement('div');
+  page.className = 'wr-page';
+  const img = new Image();
+  img.src = canvas.toDataURL('image/jpeg', 0.98);
+  imgs.push(img);
+  page.appendChild(img);
+  printRoot.appendChild(page);
+ }
+ document.body.classList.add('wr-printing');
+ await Promise.all(imgs.map(waitImageReady));
+ await new Promise(r => requestAnimationFrame(()=>requestAnimationFrame(r)));
+ window.print();
+ setTimeout(()=>{ document.body.classList.remove('wr-printing'); printRoot.innerHTML = ''; }, 1000);
+}
+
+function shareOrDownloadJPG(){ shareOrDownloadJPGForSale(getInvoiceData()); }
+function downloadPDF(){ const d = getInvoiceData(); downloadPDFForList([d], `${d.invNo}.pdf`); }
+function printInvoice(){ printInvoiceList([getInvoiceData()]); }
+function downloadInvoicesPDFForDate(){
+ const dt = document.getElementById('bulk-date').value;
+ const list = state.sales.filter(s => s.date === dt);
+ downloadPDFForList(list, `Invoices-${formatDMY(dt).replace(/\//g,'-')}.pdf`);
+}
+
+function renderToday(){
+ const t = todayISO();
+ document.getElementById('today-date-label').textContent = 'তারিখ: ' + formatDMY(t);
+ const todays = state.sales.filter(s => s.date === t);
+ const rev = todays.reduce((a,b)=>a+b.grandTotal,0);
+ const del = todays.reduce((a,b)=>a+b.delivery,0);
+ document.getElementById('today-revenue').textContent = bdt(rev);
+ document.getElementById('today-orders').textContent = todays.length;
+ document.getElementById('today-delivery').textContent = bdt(del);
+ document.getElementById('today-orders-list').innerHTML = todays.length
+  ? todays.map(s => `<div class="flex justify-between py-2 border-b last:border-0"><span><b>#${escapeHtml(s.invNo)}</b> • ${escapeHtml(s.customer)} (${s.status})</span><b>${bdt(s.grandTotal)}</b></div>`).join('')
+  : 'আজ এখনো কোনো সেল রেকর্ড হয়নি।';
+
+ const grouped = {};
+ for(const s of state.sales){
+  if(s.date === t) continue;
+  grouped[s.date] = grouped[s.date] || { rev: 0, qty: 0 };
+  grouped[s.date].rev += s.grandTotal;
+  grouped[s.date].qty += s.items.reduce((q,x)=>q+(x.qty||1),0);
+ }
+ const dates = Object.keys(grouped).sort().reverse();
+ document.getElementById('previous-sales-list').innerHTML = dates.length
+  ? dates.map(dt => `<div class="grid grid-cols-3 py-2"><span>${formatDMY(dt)}</span><span class="text-right font-semibold">${bdt(grouped[dt].rev)}</span><span class="text-right">${grouped[dt].qty}</span></div>`).join('')
+  : '<div class="py-3 text-stone-400">আগের কোনো সেল নেই।</div>';
+}
+
+function addProduct(){
+ const name = document.getElementById('prod-name').value.trim();
+ const price = Number(document.getElementById('prod-price').value) || 0;
+ const discount = Math.max(0, Number(document.getElementById('prod-discount').value) || 0);
+ if(!name) return toast('পণ্যের নাম দিন।');
+ state.products.unshift({ id: Date.now(), name, price, discount });
+ saveState();
+ document.getElementById('prod-name').value = '';
+ document.getElementById('prod-price').value = '';
+ document.getElementById('prod-discount').value = '';
+ renderProducts(); renderRows();
+ toast('প্রোডাক্ট ও ডিসকাউন্ট যুক্ত হয়েছে।');
+}
+function deleteProduct(id){
+ state.products = state.products.filter(p => p.id !== id);
+ saveState(); renderProducts(); renderRows();
+}
+function renderProducts(){
+ document.getElementById('products-list').innerHTML = state.products.length
+  ? state.products.map(p => `<div class="flex justify-between items-center py-2.5"><span><b>${escapeHtml(p.name)}</b> — ${bdt(p.price)}${p.discount ? ` <span class="text-xs text-[#8b5a2b]">(ডিসকাউন্ট: ${bdt(p.discount)})</span>` : ''}</span><button onclick="deleteProduct(${p.id})" class="text-red-600 text-xs">Delete</button></div>`).join('')
+  : '<p class="text-stone-400 py-3">কোনো প্রোডাক্ট নেই।</p>';
+}
+
+function downloadSalePDF(invNo){
+ const s = state.sales.find(x => x.invNo === invNo);
+ if(s) downloadPDFForList([s], `${s.invNo}.pdf`);
+}
+function shareSaleJPG(invNo){
+ const s = state.sales.find(x => x.invNo === invNo);
+ if(s) shareOrDownloadJPGForSale(s);
+}
+function printSale(invNo){
+ const s = state.sales.find(x => x.invNo === invNo);
+ if(s) printInvoiceList([s]);
+}
+function deleteSale(invNo){
+ state.sales = state.sales.filter(x => x.invNo !== invNo);
+ saveState(); updateBadge(); renderSales(); renderToday();
+}
+function renderSales(){
+ const q = (document.getElementById('sales-search').value || '').toLowerCase();
+ const list = state.sales.filter(s => {
+  const prodText = (s.items || []).map(it => it.name).join(' ');
+  return `${s.customer} ${formatDMY(s.date)} ${s.date} ${prodText}`.toLowerCase().includes(q);
+ });
+ document.getElementById('sales-list').innerHTML = list.length
+  ? list.map(s => {
+   const details = (s.items || []).map(it => `${escapeHtml(it.name)} (${it.qty || 1} পিস)`).join(', ');
+   return `
+   <div class="py-3 space-y-1.5">
+    <div class="flex flex-wrap justify-between items-center gap-2">
+     <div><b>${escapeHtml(s.customer)}</b> <span class="text-xs text-stone-500">• ${formatDMY(s.date)}</span></div>
+     <div class="flex flex-wrap items-center gap-2">
+      <b>${bdt(s.grandTotal)}</b>
+      <button onclick="printSale('${s.invNo}')" class="px-2.5 py-1 rounded-lg bg-[#463024] text-white text-xs">Print</button>
+      <button onclick="downloadSalePDF('${s.invNo}')" class="px-2.5 py-1 rounded-lg bg-[#2c1e16] text-white text-xs">PDF</button>
+      <button onclick="shareSaleJPG('${s.invNo}')" class="px-2.5 py-1 rounded-lg bg-[#8b5a2b] text-white text-xs">Share JPG</button>
+      <button onclick="deleteSale('${s.invNo}')" class="text-red-600 text-xs">Delete</button>
+     </div>
+    </div>
+    <div class="text-xs text-stone-600">${details || 'পণ্য উল্লেখ নেই'}</div>
+   </div>`;
+  }).join('')
+  : '<p class="text-stone-400 py-3">কোনো সেল পাওয়া যায়নি।</p>';
+}
+
+function fillBrandForm(){
+ document.getElementById('brand-name').value = state.brand.name;
+ document.getElementById('brand-phone').value = state.brand.phone;
+ document.getElementById('brand-addr').value = state.brand.addr;
+ document.getElementById('brand-logo').value = state.brand.logo;
+ document.getElementById('brand-terms').value = state.brand.terms;
+}
+function uploadLogo(e){
+ const f = e.target.files?.[0]; if(!f) return;
+ const r = new FileReader();
+ r.onload = () => { document.getElementById('brand-logo').value = r.result; };
+ r.readAsDataURL(f);
+}
+function saveBrand(){
+ state.brand = {
+  name: document.getElementById('brand-name').value.trim() || 'Watch R Wallet',
+  phone: document.getElementById('brand-phone').value.trim(),
+  addr: document.getElementById('brand-addr').value.trim(),
+  logo: document.getElementById('brand-logo').value.trim() || DEFAULT_LOGO,
+  terms: document.getElementById('brand-terms').value
+ };
+ saveState(); applyBrandHeader(); renderInvoice();
+ toast('ব্র্যান্ড সেটিংস সেভ হয়েছে।');
+}
+
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function escapeAttr(s){ return escapeHtml(s).replace(/`/g,'&#96;'); }
+
+window.addEventListener('resize', fitInvoices);
+init();
+</script>
+</body>
+</html>
